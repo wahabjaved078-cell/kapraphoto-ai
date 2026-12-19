@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>KapraPhoto AI</title>
+<meta name="claude:search" content="Frontend for KapraPhoto AI, an AI fashion photography platform for Pakistani clothing brands and online sellers. Includes a landing page, login and register screens, a dashboard to upload a clothing photo, pick a model, background and style, a gallery, and PKR credit pricing. Backend is not connected yet.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.24.7/babel.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<style>
+:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:#fff;color:#0f1a3a;font-family:Manrope,system-ui,-apple-system,"Segoe UI",sans-serif}
+.serif{font-family:Fraunces,Georgia,"Times New Roman",serif;letter-spacing:-.02em}
+:focus-visible{outline:3px solid #7c3aed;outline-offset:2px}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const {useState,useEffect,useRef}=React;
+
+/* ---- Supabase: only the PUBLIC project URL and publishable key belong here. Never add a secret or service_role key. ---- */
+const SUPABASE_URL="https://iauelurzrszzamwoodlc.supabase.co";
+const SUPABASE_KEY="sb_publishable_UcIR9fvcwo2v8Fk7ExBspQ_6I6P8nGm";
+const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+/* ---- Generation API: not built yet, so calls fail honestly. ---- */
+const API_BASE=""; // set to your deployed backend URL later, e.g. "https://api.kaprAphoto.pk"
+async function api(path,opts){
+  if(!API_BASE) throw new Error("Image generation is not connected yet.");
+  const r=await fetch(API_BASE+path,{credentials:"include",...opts});
+  if(!r.ok) throw new Error("Server error "+r.status);
+  return r.json();
+}
+
+const MODELS=[
+  {id:"f1",g:"Female",name:"Ayesha",note:"Lawn and casual wear",c:"#c4b5fd"},
+  {id:"f2",g:"Female",name:"Hira",note:"Bridal and formal",c:"#f0abfc"},
+  {id:"f3",g:"Female",name:"Sana",note:"Modern western fusion",c:"#a5b4fc"},
+  {id:"m1",g:"Male",name:"Hamza",note:"Kurta and shalwar kameez",c:"#93c5fd"},
+  {id:"m2",g:"Male",name:"Bilal",note:"Waistcoat and sherwani",c:"#c4b5fd"},
+  {id:"m3",g:"Male",name:"Usman",note:"Casual streetwear",c:"#a5b4fc"},
+];
+const BACKGROUNDS=["Plain white studio","Mughal architecture","Garden terrace","Luxury interior","Old city bazaar"];
+const STYLES=["Catalogue","Editorial","Lifestyle","Lookbook"];
+const PLANS=[
+  {n:"Starter",p:"2,500",c:50,d:"For a small boutique testing new arrivals."},
+  {n:"Growth",p:"7,500",c:200,d:"For online sellers shooting every week.",hot:true},
+  {n:"Brand",p:"19,000",c:600,d:"For brands with large seasonal collections."},
+];
+
+const Avatar=({c,s=64})=>(
+  <svg width={s} height={s} viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="12" fill={c}/><circle cx="32" cy="24" r="10" fill="#fff" opacity=".85"/><path d="M10 64c2-16 12-22 22-22s20 6 22 22z" fill="#fff" opacity=".85"/></svg>
+);
+const Btn=({children,v="p",className="",...r})=>(
+  <button {...r} className={"rounded-full px-5 py-2.5 text-sm font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed "+(v==="p"?"bg-violet-700 text-white hover:bg-violet-800":"border border-slate-300 text-[#0f1a3a] hover:border-violet-600 hover:text-violet-700")+" "+className}>{children}</button>
+);
+const Notice=({tone="warn",children})=>(
+  <div role="status" className={"rounded-xl border px-4 py-3 text-sm "+(tone==="err"?"border-red-200 bg-red-50 text-red-800":tone==="ok"?"border-green-200 bg-green-50 text-green-900":"border-amber-200 bg-amber-50 text-amber-900")}>{children}</div>
+);
+const Logo=()=>(<a href="#home" className="flex items-center gap-2 font-bold"><span className="grid h-8 w-8 place-items-center rounded-lg bg-violet-700 text-white serif">K</span><span className="serif text-xl">KapraPhoto <span className="text-violet-700">AI</span></span></a>);
+
+function Header({user}){
+  return(
+    <header className="sticky top-0 z-20 border-b border-slate-100 bg-white/90 backdrop-blur">
+      <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
+        <Logo/>
+        <nav className="hidden gap-6 text-sm font-medium md:flex"><a href="#features">How it works</a><a href="#pricing">Pricing</a></nav>
+        <div className="flex items-center gap-2">
+          {user?<a href="#dashboard"><Btn>Dashboard</Btn></a>:<><a href="#login" className="px-3 text-sm font-semibold">Log in</a><a href="#register"><Btn>Start free</Btn></a></>}
+        </div>
+      </div>
+    </header>
+  );
+}
+
+function PricingCards({onPick}){
+  return(
+    <div className="grid gap-4 md:grid-cols-3">
+      {PLANS.map(p=>(
+        <div key={p.n} className={"flex flex-col rounded-2xl border bg-white p-6 "+(p.hot?"border-violet-600 ring-2 ring-violet-100":"border-slate-200")}>
+          <h3 className="serif text-2xl">{p.n}</h3>
+          <p className="mt-1 text-sm text-slate-600">{p.d}</p>
+          <p className="mt-5 text-3xl font-bold">PKR {p.p}</p>
+          <p className="text-sm text-slate-600">{p.c} credits. One credit makes one image.</p>
+          <Btn v={p.hot?"p":"s"} className="mt-6" onClick={()=>onPick(p)}>{p.hot?"Choose Growth":"Choose "+p.n}</Btn>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Landing({user,go}){
+  const [msg,setMsg]=useState("");
+  return(<>
+    <Header user={user}/>
+    <section className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-14 md:grid-cols-2 md:py-24">
+      <div>
+        <h1 className="serif text-4xl font-semibold leading-[1.05] md:text-6xl">Your lawn suit, worn by a model, shot in Lahore light.</h1>
+        <p className="mt-5 max-w-md text-lg text-slate-600">Upload one photo of your clothing. KapraPhoto AI places it on a Pakistani male or female model in the background and style you choose.</p>
+        <div className="mt-7 flex flex-wrap gap-3"><a href="#register"><Btn>Create free account</Btn></a><a href="#features"><Btn v="s">See how it works</Btn></a></div>
+      </div>
+      <div className="grid grid-cols-3 gap-3" aria-label="Example model and background choices">
+        {MODELS.slice(0,3).concat(MODELS.slice(3)).map((m,i)=>(
+          <div key={m.id} className={"overflow-hidden rounded-2xl border border-slate-100 "+(i%2?"mt-6":"")} style={{background:`linear-gradient(160deg,${m.c}55,#fff)`}}>
+            <div className="grid place-items-center py-6"><Avatar c={m.c} s={72}/></div>
+            <p className="px-3 pb-3 text-center text-xs font-semibold">{m.name}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+    <section id="features" className="bg-violet-50/60 py-14">
+      <div className="mx-auto max-w-6xl px-4">
+        <h2 className="serif text-3xl md:text-4xl">From product photo to campaign image in four steps</h2>
+        <ol className="mt-8 grid gap-4 md:grid-cols-4">
+          {[["Upload","A clear photo of the garment, flat or on a hanger."],["Pick a model","Choose from Pakistani female and male models."],["Set the scene","Choose a background and photography style."],["Generate and download","Each image costs one credit. Download from your gallery."]].map(([t,d],i)=>(
+            <li key={t} className="rounded-2xl bg-white p-5 shadow-sm"><span className="grid h-7 w-7 place-items-center rounded-full bg-violet-700 text-sm font-bold text-white">{i+1}</span><h3 className="mt-3 font-bold">{t}</h3><p className="mt-1 text-sm text-slate-600">{d}</p></li>
+          ))}
+        </ol>
+      </div>
+    </section>
+    <section id="pricing" className="mx-auto max-w-6xl px-4 py-14">
+      <h2 className="serif text-3xl md:text-4xl">Pricing in Pakistani rupees</h2>
+      <p className="mb-6 mt-2 text-slate-600">Draft prices. Final amounts will be set once generation costs are known.</p>
+      <PricingCards onPick={()=>go("register")}/>
+    </section>
+    <footer className="border-t border-slate-100 py-8 text-center text-sm text-slate-500">KapraPhoto AI. Accounts are live. Image generation and payments are not connected yet.</footer>
+  </>);
+}
+
+function Auth({mode,go,setUser}){
+  const [f,setF]=useState({name:"",email:"",password:""});
+  const [err,setErr]=useState("");
+  const [ok,setOk]=useState("");
+  const [busy,setBusy]=useState(false);
+  const reg=mode==="register";
+  async function submit(e){
+    e.preventDefault();setErr("");setOk("");setBusy(true);
+    try{
+      if(reg){
+        const {data,error}=await sb.auth.signUp({email:f.email,password:f.password,options:{data:{full_name:f.name}}});
+        if(error)throw error;
+        if(data.session){setUser(data.user);go("dashboard");}
+        else setOk("Account created. Check your email, tap the confirmation link, then log in.");
+      }else{
+        const {data,error}=await sb.auth.signInWithPassword({email:f.email,password:f.password});
+        if(error)throw error;
+        setUser(data.user);go("dashboard");
+      }
+    }catch(x){setErr(x.message||"Something went wrong. Try again.");}
+    setBusy(false);
+  }
+  const inp="mt-1 w-full rounded-xl border border-slate-300 px-4 py-3 text-base";
+  return(<>
+    <Header/>
+    <main className="mx-auto max-w-md px-4 py-12">
+      <h1 className="serif text-3xl">{reg?"Create your account":"Log in"}</h1>
+      <form onSubmit={submit} className="mt-6 space-y-4">
+        {reg&&<label className="block text-sm font-semibold">Brand or shop name<input className={inp} value={f.name} onChange={e=>setF({...f,name:e.target.value})} required/></label>}
+        <label className="block text-sm font-semibold">Email<input type="email" className={inp} value={f.email} onChange={e=>setF({...f,email:e.target.value})} required/></label>
+        <label className="block text-sm font-semibold">Password<input type="password" minLength={8} className={inp} value={f.password} onChange={e=>setF({...f,password:e.target.value})} required/></label>
+        {err&&<Notice tone="err">{err}</Notice>}
+        {ok&&<Notice tone="ok">{ok}</Notice>}
+        <Btn className="w-full" disabled={busy}>{busy?"Please wait":reg?"Create account":"Log in"}</Btn>
+      </form>
+      <p className="mt-4 text-sm text-slate-600">{reg?"Already registered? ":"New here? "}<a className="font-semibold text-violet-700" href={reg?"#login":"#register"}>{reg?"Log in":"Create an account"}</a></p>
+      <div className="mt-8 rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-600">
+        <p>To look around the dashboard without an account, open the interface-only preview. It has no saved data.</p>
+        <Btn v="s" className="mt-3" onClick={()=>{setUser({preview:true,name:"Preview"});go("dashboard");}}>Open dashboard preview</Btn>
+      </div>
+    </main>
+  </>);
+}
+
+function Generate({gallery,setGallery}){
+  const [file,setFile]=useState(null);
+  const [url,setUrl]=useState("");
+  const [model,setModel]=useState("f1");
+  const [bg,setBg]=useState(BACKGROUNDS[0]);
+  const [style,setStyle]=useState(STYLES[0]);
+  const [err,setErr]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [fe,setFe]=useState("");
+  function pick(e){
+    const f=e.target.files[0];setFe("");if(!f)return;
+    if(!/^image\/(jpeg|png|webp)$/.test(f.type)){setFe("Use a JPG, PNG or WebP photo.");return;}
+    if(f.size>10*1024*1024){setFe("The photo is over 10 MB. Choose a smaller file.");return;}
+    if(url)URL.revokeObjectURL(url);setFile(f);setUrl(URL.createObjectURL(f));
+  }
+  async function generate(){
+    setErr("");setBusy(true);
+    try{
+      const body=new FormData();body.append("photo",file);body.append("model",model);body.append("background",bg);body.append("style",style);
+      const r=await api("/api/generations",{method:"POST",body});
+      setGallery(g=>[r,...g]);
+    }catch(x){setErr(x.message+" Nothing was generated and no credit was used.");}
+    setBusy(false);
+  }
+  const chip=(on)=>"rounded-full border px-4 py-2 text-sm font-semibold "+(on?"border-violet-700 bg-violet-700 text-white":"border-slate-300 hover:border-violet-500");
+  return(
+    <div className="grid gap-8 lg:grid-cols-[1fr,1.2fr]">
+      <section>
+        <h2 className="font-bold">1. Clothing photo</h2>
+        <label className="mt-2 flex min-h-56 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-violet-300 bg-violet-50/40 p-4 text-center">
+          {url?<img src={url} alt="Your uploaded clothing" className="max-h-64 rounded-lg"/>:<><span className="font-semibold">Tap to choose a photo</span><span className="text-sm text-slate-600">JPG, PNG or WebP, up to 10 MB</span></>}
+          <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={pick}/>
+        </label>
+        {fe&&<p className="mt-2 text-sm text-red-700">{fe}</p>}
+      </section>
+      <section className="space-y-6">
+        <div>
+          <h2 className="font-bold">2. Model</h2>
+          <div className="mt-2 grid grid-cols-3 gap-3">
+            {MODELS.map(m=>(
+              <button key={m.id} onClick={()=>setModel(m.id)} aria-pressed={model===m.id} className={"rounded-2xl border p-2 text-left "+(model===m.id?"border-violet-700 ring-2 ring-violet-200":"border-slate-200")}>
+                <Avatar c={m.c} s={56}/><p className="mt-1 text-sm font-bold">{m.name}</p><p className="text-xs text-slate-600">{m.g}. {m.note}</p>
+              </button>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-slate-500">Avatars are placeholders. Real model previews need the generation service.</p>
+        </div>
+        <div><h2 className="font-bold">3. Background</h2><div className="mt-2 flex flex-wrap gap-2">{BACKGROUNDS.map(b=><button key={b} aria-pressed={bg===b} className={chip(bg===b)} onClick={()=>setBg(b)}>{b}</button>)}</div></div>
+        <div><h2 className="font-bold">4. Photography style</h2><div className="mt-2 flex flex-wrap gap-2">{STYLES.map(s=><button key={s} aria-pressed={style===s} className={chip(style===s)} onClick={()=>setStyle(s)}>{s}</button>)}</div></div>
+        {err&&<Notice tone="err">{err}</Notice>}
+        <Btn disabled={!file||busy} onClick={generate} className="w-full md:w-auto">{busy?"Sending":"Generate image (1 credit)"}</Btn>
+        {!file&&<p className="text-sm text-slate-500">Upload a clothing photo to enable generation.</p>}
+      </section>
+    </div>
+  );
+}
+
+function Gallery({gallery}){
+  if(!gallery.length) return(<div className="rounded-2xl border border-dashed border-slate-300 p-10 text-center"><h2 className="serif text-2xl">No images yet</h2><p className="mt-1 text-slate-600">Generated images will appear here with a download button. Create your first one in the Generate tab.</p></div>);
+  return(<div className="grid grid-cols-2 gap-4 md:grid-cols-4">{gallery.map((g,i)=>(<figure key={i} className="overflow-hidden rounded-2xl border"><img src={g.url} alt="Generated fashion photo" className="w-full"/><figcaption className="p-3"><a className="text-sm font-semibold text-violet-700" href={g.url} download>Download</a></figcaption></figure>))}</div>);
+}
+
+function Dashboard({user,go,setUser}){
+  const [tab,setTab]=useState("Generate");
+  const [gallery,setGallery]=useState([]);
+  const [note,setNote]=useState("");
+  const [credits,setCredits]=useState(null);
+  useEffect(()=>{
+    if(!user||user.preview)return;
+    let off=false;
+    sb.from("profiles").select("credits").eq("id",user.id).single().then(({data,error})=>{
+      if(off)return;setCredits(error||!data?"unavailable":data.credits);
+    });
+    return()=>{off=true};
+  },[user]);
+  if(!user){return <Auth mode="login" go={go} setUser={setUser}/>;}
+  return(<>
+    <header className="border-b border-slate-100"><div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3"><Logo/>
+      <div className="flex items-center gap-3 text-sm"><span className="rounded-full bg-violet-50 px-3 py-1 font-semibold text-violet-800">{user.preview?"Credits: preview":"Credits: "+(credits===null?"loading":credits)}</span><button className="font-semibold" onClick={async()=>{if(!user.preview)await sb.auth.signOut();setUser(null);go("home");}}>Log out</button></div></div></header>
+    <main className="mx-auto max-w-6xl px-4 py-8">
+      {user.preview&&<div className="mb-6"><Notice>Interface preview. You are not signed in and nothing is saved.</Notice></div>}
+      <div role="tablist" className="mb-8 flex gap-2 overflow-x-auto">
+        {["Generate","Gallery","Credits"].map(t=><button key={t} role="tab" aria-selected={tab===t} onClick={()=>setTab(t)} className={"whitespace-nowrap rounded-full px-5 py-2 text-sm font-semibold "+(tab===t?"bg-[#0f1a3a] text-white":"bg-slate-100")}>{t}{t==="Gallery"&&` (${gallery.length})`}</button>)}
+      </div>
+      {tab==="Generate"&&<Generate gallery={gallery} setGallery={setGallery}/>}
+      {tab==="Gallery"&&<Gallery gallery={gallery}/>}
+      {tab==="Credits"&&<div><h2 className="serif text-3xl">Buy credits</h2><p className="mb-6 mt-1 text-slate-600">Payments are not connected yet. A Pakistani payment provider will be added on the server.</p><PricingCards onPick={p=>setNote(p.n+" selected. Checkout is not available until the backend and payment provider are connected.")}/>{note&&<div className="mt-4"><Notice>{note}</Notice></div>}</div>}
+    </main>
+  </>);
+}
+
+function App(){
+  const read=()=>(location.hash.replace("#","")||"home");
+  const [view,setView]=useState(read());
+  const [user,setUser]=useState(null);
+  const [ready,setReady]=useState(false);
+  useEffect(()=>{
+    sb.auth.getSession().then(({data})=>{setUser(data.session?data.session.user:null);setReady(true);});
+    const {data:sub}=sb.auth.onAuthStateChange((_e,session)=>{setUser(u=>session?session.user:(u&&u.preview?u:null));});
+    return()=>sub.subscription.unsubscribe();
+  },[]);
+  useEffect(()=>{const h=()=>{setView(read());window.scrollTo(0,0)};addEventListener("hashchange",h);return()=>removeEventListener("hashchange",h)},[]);
+  const go=v=>{location.hash=v};
+  if(view==="login"||view==="register") return <Auth mode={view} go={go} setUser={setUser}/>;
+  if(!ready) return <p className="p-8 text-center text-slate-600">Loading</p>;
+  if(view==="dashboard") return <Dashboard user={user} go={go} setUser={setUser}/>;
+  return <Landing user={user} go={go}/>;
+}
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
